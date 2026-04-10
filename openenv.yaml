@@ -1,0 +1,144 @@
+# OpenEnv Configuration for Customer Support Ticket Triage
+# This file defines the environment metadata, tasks, and entrypoints
+
+environment:
+  name: customer-support-triage
+  version: 1.0.0
+  description: |
+    A customer support ticket triage environment where AI agents
+    classify issues, assign priorities, and generate responses.
+  author: AI Engineer
+  license: MIT
+
+  # Environment specifications
+  specs:
+    action_space:
+      type: structured
+      schema:
+        category:
+          type: string
+          enum: ["billing", "technical", "account", "general"]
+          description: "Issue category classification"
+        priority:
+          type: string
+          enum: ["low", "medium", "high"]
+          description: "Priority level assignment"
+        response:
+          type: string
+          description: "Customer-facing response message"
+
+    observation_space:
+      type: structured
+      schema:
+        ticket_id:
+          type: string
+          description: "Unique ticket identifier"
+        message:
+          type: string
+          description: "Customer's query/message"
+        history:
+          type: array
+          optional: true
+          description: "Processing history for context"
+        step_number:
+          type: integer
+          description: "Current step in episode"
+        total_tickets:
+          type: integer
+          description: "Total tickets in episode"
+
+    reward_space:
+      type: float
+      range: [0.0, 1.0]
+      components:
+        - name: category_score
+          weight: 0.3
+        - name: priority_score
+          weight: 0.3
+        - name: response_score
+          weight: 0.4
+
+  # Resource requirements
+  resources:
+    cpu: "2 vCPU"
+    memory: "8GB RAM"
+    gpu: "not required"
+
+  # Dependencies
+  dependencies:
+    - python>=3.9
+    - pydantic>=2.0
+    - openai>=1.0
+
+tasks:
+  # Task 1: Easy - Classification Only
+  - id: easy
+    name: "Classification Only"
+    description: |
+      Classify tickets into the correct category.
+      Only category classification is graded.
+    difficulty: easy
+    grading:
+      category_correct: 1.0
+    entrypoint: tasks.easy:EasyTaskGrader
+
+  # Task 2: Medium - Classification + Priority
+  - id: medium
+    name: "Classification + Priority"
+    description: |
+      Classify tickets and assign priority levels.
+      Both category and priority are graded.
+    difficulty: medium
+    grading:
+      category_correct: 0.5
+      priority_correct: 0.5
+    entrypoint: tasks.medium:MediumTaskGrader
+
+  # Task 3: Hard - Full Triage
+  - id: hard
+    name: "Full Triage"
+    description: |
+      Complete triage: classify, prioritize, and respond.
+      All three components are graded.
+    difficulty: hard
+    grading:
+      category_correct: 0.3
+      priority_correct: 0.3
+      response_quality: 0.4
+    entrypoint: tasks.hard:HardTaskGrader
+
+# Entrypoints
+entrypoints:
+  # Main environment module
+  environment:
+    module: env
+    class: CustomerSupportTriageEnv
+    factory: make_env
+
+  # Inference script
+  inference:
+    script: inference.py
+    env_vars:
+      - API_BASE_URL
+      - MODEL_NAME
+      - OPENAI_API_KEY
+
+  # Task graders
+  graders:
+    easy: tasks.easy:grade_easy
+    medium: tasks.medium:grade_medium
+    hard: tasks.hard:grade_hard
+
+# Episode configuration
+episode:
+  default_steps: 4  # One ticket from each category
+  deterministic: true
+  seed_support: true
+
+# Validation settings
+validation:
+  reproducible: true
+  partial_scoring: true
+  reward_clamping: true
+  max_reward: 1.0
+  min_reward: 0.0

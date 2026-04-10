@@ -1,0 +1,13 @@
+# Customer Support Triage Environment Dependencies
+# Minimal dependencies for running the environment and inference
+
+# Core
+pydantic>=2.0.0
+openai>=1.0.0
+
+# Server (for HF Spaces deployment)
+fastapi>=0.109.0
+uvicorn>=0.27.0
+
+# Testing (optional)
+pytest>=7.0.0
